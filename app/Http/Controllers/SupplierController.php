@@ -4,153 +4,133 @@ namespace App\Http\Controllers;
 
 use App\Exports\ExportSuppliers;
 use App\Imports\SuppliersImport;
+use App\Purchase;
 use App\Supplier;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
+use Maatwebsite\Excel\Validators\ValidationException as ExcelValidationException;
+use Throwable;
 use Yajra\DataTables\Facades\DataTables;
 
-class SupplierController extends Controller {
-	public function __construct() {
-		$this->middleware('role:admin,staff');
-	}
-	/**
-	 * Display a listing of the resource.
-	 *
-	 * @return \Illuminate\Http\Response
-	 */
-	public function index() {
-		$suppliers = Supplier::all();
-		return view('suppliers.index');
-	}
+class SupplierController extends Controller
+{
+    public function __construct()
+    {
+        $this->middleware('role:admin,staff');
+    }
 
-	/**
-	 * Show the form for creating a new resource.
-	 *
-	 * @return \Illuminate\Http\Response
-	 */
-	public function create() {
-		//
-	}
+    public function index()
+    {
+        return view('suppliers.index');
+    }
 
-	/**
-	 * Store a newly created resource in storage.
-	 *
-	 * @param  \Illuminate\Http\Request  $request
-	 * @return \Illuminate\Http\Response
-	 */
-	public function store(Request $request) {
-		$this->validate($request, [
-			'nama' => 'required',
-			'alamat' => 'required',
-			'email' => 'required|unique:suppliers',
-			'telepon' => 'required',
-		]);
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'address' => ['required', 'string', 'min:2', 'max:1000'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:suppliers,email'],
+            'phone' => ['required', 'string', 'min:2', 'max:50'],
+        ]);
 
-		Supplier::create($request->all());
+        Supplier::create($validated);
 
-		return response()->json([
-			'success' => true,
-			'message' => 'Suppliers Created',
-		]);
+        return response()->json([
+            'success' => true,
+            'message' => 'Supplier created.',
+        ]);
+    }
 
-	}
+    public function edit($id)
+    {
+        return Supplier::findOrFail($id);
+    }
 
-	/**
-	 * Display the specified resource.
-	 *
-	 * @param  int  $id
-	 * @return \Illuminate\Http\Response
-	 */
-	public function show($id) {
-		//
-	}
+    public function update(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'address' => ['required', 'string', 'min:2', 'max:1000'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('suppliers', 'email')->ignore($id)],
+            'phone' => ['required', 'string', 'min:2', 'max:50'],
+        ]);
 
-	/**
-	 * Show the form for editing the specified resource.
-	 *
-	 * @param  int  $id
-	 * @return \Illuminate\Http\Response
-	 */
-	public function edit($id) {
-		$supplier = Supplier::find($id);
-		return $supplier;
-	}
+        $supplier = Supplier::findOrFail($id);
+        $supplier->update($validated);
 
-	/**
-	 * Update the specified resource in storage.
-	 *
-	 * @param  \Illuminate\Http\Request  $request
-	 * @param  int  $id
-	 * @return \Illuminate\Http\Response
-	 */
-	public function update(Request $request, $id) {
-		$this->validate($request, [
-			'nama' => 'required|string|min:2',
-			'alamat' => 'required|string|min:2',
-			'email' => 'required|string|email|max:255|unique:suppliers',
-			'telepon' => 'required|string|min:2',
-		]);
+        return response()->json([
+            'success' => true,
+            'message' => 'Supplier updated.',
+        ]);
+    }
 
-		$supplier = Supplier::findOrFail($id);
+    public function destroy($id)
+    {
+        $supplier = Supplier::findOrFail($id);
 
-		$supplier->update($request->all());
+        if (Purchase::where('supplier_id', $supplier->id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot delete a supplier with purchase history.',
+            ], 422);
+        }
 
-		return response()->json([
-			'success' => true,
-			'message' => 'Supplier Updated',
-		]);
-	}
+        $supplier->delete();
 
-	/**
-	 * Remove the specified resource from storage.
-	 *
-	 * @param  int  $id
-	 * @return \Illuminate\Http\Response
-	 */
-	public function destroy($id) {
-		Supplier::destroy($id);
+        return response()->json([
+            'success' => true,
+            'message' => 'Supplier deleted.',
+        ]);
+    }
 
-		return response()->json([
-			'success' => true,
-			'message' => 'Supplier Delete',
-		]);
-	}
+    public function apiSuppliers()
+    {
+        return DataTables::eloquent(Supplier::query())
+            ->addColumn('action', function (Supplier $supplier) {
+                return '<div class="ims-row-actions">'
+                    .'<button type="button" onclick="editForm('.$supplier->id.')" class="btn btn-default btn-xs"><i class="fa fa-pencil"></i> Edit</button> '
+                    .'<button type="button" onclick="deleteData('.$supplier->id.')" class="btn btn-danger btn-xs"><i class="fa fa-trash-o"></i> Delete</button>'
+                    .'</div>';
+            })
+            ->rawColumns(['action'])
+            ->make(true);
+    }
 
-	public function apiSuppliers() {
-		$suppliers = Supplier::all();
+    public function ImportExcel(Request $request)
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xls,xlsx', 'max:5120'],
+        ]);
 
-		return Datatables::of($suppliers)
-			->addColumn('action', function ($suppliers) {
-				return '<a onclick="editForm(' . $suppliers->id . ')" class="btn btn-primary btn-xs"><i class="glyphicon glyphicon-edit"></i> Edit</a> ' .
-				'<a onclick="deleteData(' . $suppliers->id . ')" class="btn btn-danger btn-xs"><i class="glyphicon glyphicon-trash"></i> Delete</a>';
-			})
-			->rawColumns(['action'])->make(true);
-	}
+        try {
+            DB::transaction(function () use ($request) {
+                Excel::import(new SuppliersImport, $request->file('file'));
+            });
 
-	public function ImportExcel(Request $request) {
-		//Validasi
-		$this->validate($request, [
-			'file' => 'required|mimes:xls,xlsx',
-		]);
+            return redirect()->back()->with('success', 'Supplier data imported successfully.');
+        } catch (ExcelValidationException $e) {
+            $firstError = $e->failures()[0]->errors()[0] ?? 'Invalid spreadsheet rows.';
+            $row = $e->failures()[0]->row() ?? '?';
 
-		if ($request->hasFile('file')) {
-			//UPLOAD FILE
-			$file = $request->file('file'); //GET FILE
-			Excel::import(new SuppliersImport, $file); //IMPORT FILE
-			return redirect()->back()->with(['success' => 'Upload file data suppliers !']);
-		}
+            return redirect()->back()->with('error', "Import failed at row {$row}: {$firstError}");
+        } catch (Throwable $e) {
+            return redirect()->back()->with('error', 'Import failed. Verify columns: name, address, email, phone.');
+        }
+    }
 
-		return redirect()->back()->with(['error' => 'Please choose file before!']);
-	}
+    public function exportSuppliersAll()
+    {
+        $suppliers = Supplier::orderBy('id')->get();
+        $pdf = PDF::loadView('suppliers.SuppliersAllPDF', compact('suppliers'));
 
-	public function exportSuppliersAll() {
-		$suppliers = Supplier::all();
-		$pdf = PDF::loadView('suppliers.SuppliersAllPDF', compact('suppliers'));
-		return $pdf->download('suppliers.pdf');
-	}
+        return $pdf->download('suppliers.pdf');
+    }
 
-	public function exportExcel() {
-		return (new ExportSuppliers)->download('suppliers.xlsx');
-	}
+    public function exportExcel()
+    {
+        return (new ExportSuppliers)->download('suppliers.xlsx');
+    }
 }
