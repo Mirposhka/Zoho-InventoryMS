@@ -4,8 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Category;
 use App\Exports\ExportCategories;
-use Illuminate\Http\Request;
+use App\Product;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
+use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 
 class CategoryController extends Controller
@@ -14,130 +15,88 @@ class CategoryController extends Controller
     {
         $this->middleware('role:admin,staff');
     }
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
+
     public function index()
     {
-        $categories = Category::all();
         return view('categories.index');
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
     public function store(Request $request)
     {
-        $this->validate($request, [
-           'name'   => 'required|string|min:2'
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
         ]);
 
-        Category::create($request->all());
+        Category::create($validated);
 
         return response()->json([
-           'success'    => true,
-           'message'    => 'Categories Created'
+            'success' => true,
+            'message' => 'Category created.',
         ]);
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function edit($id)
     {
-        $category = Category::find($id);
-        return $category;
+        return Category::findOrFail($id);
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function update(Request $request, $id)
     {
-        $this->validate($request, [
-            'name'   => 'required|string|min:2'
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
         ]);
 
         $category = Category::findOrFail($id);
-
-        $category->update($request->all());
+        $category->update($validated);
 
         return response()->json([
-            'success'    => true,
-            'message'    => 'Categories Update'
+            'success' => true,
+            'message' => 'Category updated.',
         ]);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function destroy($id)
     {
-        Category::destroy($id);
+        $category = Category::findOrFail($id);
+
+        if (Product::where('category_id', $category->id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot delete a category that still has products assigned.',
+            ], 422);
+        }
+
+        $category->delete();
 
         return response()->json([
-            'success'    => true,
-            'message'    => 'Categories Delete'
+            'success' => true,
+            'message' => 'Category deleted.',
         ]);
     }
 
     public function apiCategories()
     {
-        $categories = Category::all();
-
-        return Datatables::of($categories)
-            ->addColumn('action', function($categories){
-                return '<a onclick="editForm('. $categories->id .')" class="btn btn-primary btn-xs"><i class="glyphicon glyphicon-edit"></i> Edit</a> ' .
-                    '<a onclick="deleteData('. $categories->id .')" class="btn btn-danger btn-xs"><i class="glyphicon glyphicon-trash"></i> Delete</a>';
+        return DataTables::eloquent(Category::query())
+            ->addColumn('action', function (Category $category) {
+                return '<div class="ims-row-actions">'
+                    .'<button type="button" onclick="editForm('.$category->id.')" class="btn btn-default btn-xs"><i class="fa fa-pencil"></i> Edit</button> '
+                    .'<button type="button" onclick="deleteData('.$category->id.')" class="btn btn-danger btn-xs"><i class="fa fa-trash-o"></i> Delete</button>'
+                    .'</div>';
             })
-            ->rawColumns(['action'])->make(true);
+            ->rawColumns(['action'])
+            ->make(true);
     }
 
     public function exportCategoriesAll()
     {
-        $categories = Category::all();
-        $pdf = PDF::loadView('categories.CategoriesAllPDF',compact('categories'));
+        $categories = Category::orderBy('id')->get();
+        $pdf = PDF::loadView('categories.CategoriesAllPDF', compact('categories'));
+
         return $pdf->download('categories.pdf');
     }
 
     public function exportExcel()
     {
-        return (new ExportCategories())->download('categories.xlsx');
+        return (new ExportCategories)->download('categories.xlsx');
     }
 }

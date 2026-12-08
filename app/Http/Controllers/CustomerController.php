@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
-
 use App\Customer;
 use App\Exports\ExportCustomers;
 use App\Imports\CustomersImport;
-use Illuminate\Http\Request;
+use App\OutgoingProduct;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
+use Maatwebsite\Excel\Validators\ValidationException as ExcelValidationException;
+use Throwable;
 use Yajra\DataTables\Facades\DataTables;
 
 class CustomerController extends Controller
@@ -17,150 +21,111 @@ class CustomerController extends Controller
     {
         $this->middleware('role:admin,staff');
     }
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
+
     public function index()
     {
-        $customers = Customer::all();
         return view('customers.index');
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
     public function store(Request $request)
     {
-        $this->validate($request, [
-            'nama'      => 'required',
-            'alamat'    => 'required',
-            'email'     => 'required|unique:customers',
-            'telepon'   => 'required',
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'address' => ['required', 'string', 'min:2', 'max:1000'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:customers,email'],
+            'phone' => ['required', 'string', 'min:2', 'max:50'],
         ]);
 
-        Customer::create($request->all());
+        Customer::create($validated);
 
         return response()->json([
-            'success'    => true,
-            'message'    => 'Customer Created'
+            'success' => true,
+            'message' => 'Customer created.',
         ]);
-
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function edit($id)
     {
-        $customer = Customer::find($id);
-        return $customer;
+        return Customer::findOrFail($id);
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function update(Request $request, $id)
     {
-        $this->validate($request, [
-            'nama'      => 'required|string|min:2',
-            'alamat'    => 'required|string|min:2',
-            'email'     => 'required|string|email|max:255|unique:customers',
-            'telepon'   => 'required|string|min:2',
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'address' => ['required', 'string', 'min:2', 'max:1000'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('customers', 'email')->ignore($id)],
+            'phone' => ['required', 'string', 'min:2', 'max:50'],
         ]);
 
         $customer = Customer::findOrFail($id);
-
-        $customer->update($request->all());
+        $customer->update($validated);
 
         return response()->json([
-            'success'    => true,
-            'message'    => 'Customer Updated'
+            'success' => true,
+            'message' => 'Customer updated.',
         ]);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function destroy($id)
     {
-        Customer::destroy($id);
+        $customer = Customer::findOrFail($id);
+
+        if (OutgoingProduct::where('customer_id', $customer->id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot delete a customer with outgoing order history.',
+            ], 422);
+        }
+
+        $customer->delete();
 
         return response()->json([
-            'success'    => true,
-            'message'    => 'Customer Delete'
+            'success' => true,
+            'message' => 'Customer deleted.',
         ]);
     }
 
     public function apiCustomers()
     {
-        $customer = Customer::all();
-
-        return Datatables::of($customer)
-            ->addColumn('action', function($customer){
-                return '<a onclick="editForm('. $customer->id .')" class="btn btn-primary btn-xs"><i class="glyphicon glyphicon-edit"></i> Edit</a> ' .
-                    '<a onclick="deleteData('. $customer->id .')" class="btn btn-danger btn-xs"><i class="glyphicon glyphicon-trash"></i> Delete</a>';
+        return DataTables::eloquent(Customer::query())
+            ->addColumn('action', function (Customer $customer) {
+                return '<div class="ims-row-actions">'
+                    .'<button type="button" onclick="editForm('.$customer->id.')" class="btn btn-default btn-xs"><i class="fa fa-pencil"></i> Edit</button> '
+                    .'<button type="button" onclick="deleteData('.$customer->id.')" class="btn btn-danger btn-xs"><i class="fa fa-trash-o"></i> Delete</button>'
+                    .'</div>';
             })
-            ->rawColumns(['action'])->make(true);
+            ->rawColumns(['action'])
+            ->make(true);
     }
 
     public function ImportExcel(Request $request)
     {
-        //Validasi
-        $this->validate($request, [
-            'file' => 'required|mimes:xls,xlsx'
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xls,xlsx', 'max:5120'],
         ]);
 
-        if ($request->hasFile('file')) {
-            //UPLOAD FILE
-            $file = $request->file('file'); //GET FILE
-            Excel::import(new CustomersImport, $file); //IMPORT FILE
-            return redirect()->back()->with(['success' => 'Upload file data customers !']);
+        try {
+            DB::transaction(function () use ($request) {
+                Excel::import(new CustomersImport, $request->file('file'));
+            });
+
+            return redirect()->back()->with('success', 'Customer data imported successfully.');
+        } catch (ExcelValidationException $e) {
+            $firstError = $e->failures()[0]->errors()[0] ?? 'Invalid spreadsheet rows.';
+            $row = $e->failures()[0]->row() ?? '?';
+
+            return redirect()->back()->with('error', "Import failed at row {$row}: {$firstError}");
+        } catch (Throwable $e) {
+            return redirect()->back()->with('error', 'Import failed. Verify columns: name, address, email, phone.');
         }
-
-        return redirect()->back()->with(['error' => 'Please choose file before!']);
     }
-
 
     public function exportCustomersAll()
     {
-        $customers = Customer::all();
-        $pdf = PDF::loadView('customers.CustomersAllPDF',compact('customers'));
+        $customers = Customer::orderBy('id')->get();
+        $pdf = PDF::loadView('customers.CustomersAllPDF', compact('customers'));
+
         return $pdf->download('customers.pdf');
     }
 
