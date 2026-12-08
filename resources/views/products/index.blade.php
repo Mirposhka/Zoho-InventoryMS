@@ -1,190 +1,169 @@
 @extends('layouts.master')
 
+@section('title', 'Products | Inventory MS')
 
 @section('top')
-    <!-- DataTables -->
     <link rel="stylesheet" href="{{ asset('assets/bower_components/datatables.net-bs/css/dataTables.bootstrap.min.css') }}">
 @endsection
 
 @section('content')
-    <div class="box box-success">
-
-        <div class="box-header">
-            <h3 class="box-title">List of Products</h3>
-
-            <a onclick="addForm()" class="btn btn-success pull-right" style="margin-top: -8px;"><i class="fa fa-plus"></i> Add Products</a>
+    <div class="box">
+        <div class="ims-page-header">
+            <div>
+                <h1 class="ims-page-title">Products</h1>
+                <p class="ims-page-subtitle">Manage SKUs, unit pricing, reorder thresholds, and stock levels. <span class="ims-kbd-hint"><kbd>/</kbd> search &middot; <kbd>n</kbd> new</span></p>
+            </div>
+            <div class="ims-actions">
+                <a id="export-products-pdf" href="{{ route('exportPDF.productsAll') }}" class="btn btn-default"><i class="fa fa-file-pdf-o"></i> Export PDF</a>
+                <a id="export-products-excel" href="{{ route('exportExcel.productsAll') }}" class="btn btn-default"><i class="fa fa-file-excel-o"></i> Export Excel</a>
+                <button type="button" onclick="addForm()" class="btn btn-primary"><i class="fa fa-plus"></i> Add Product</button>
+            </div>
         </div>
 
+        <div class="ims-filter-bar">
+            <div class="ims-filter-group">
+                <label for="filter-category">Category</label>
+                <select id="filter-category" class="form-control">
+                    <option value="">All categories</option>
+                    @foreach($category as $id => $name)
+                        <option value="{{ $id }}">{{ $name }}</option>
+                    @endforeach
+                </select>
+            </div>
 
-        <!-- /.box-header -->
+            <div class="ims-filter-group">
+                <label for="filter-stock">Stock Status</label>
+                <select id="filter-stock" class="form-control">
+                    <option value="">All stock levels</option>
+                    <option value="in_stock">Healthy (&gt; reorder level)</option>
+                    <option value="low_stock">Low stock (&le; reorder level)</option>
+                    <option value="out_of_stock">Out of stock (0)</option>
+                </select>
+            </div>
+
+            <div>
+                <button type="button" id="filter-reset" class="btn btn-default" style="height: 32px; padding: 4px 12px;">Reset</button>
+            </div>
+        </div>
+
         <div class="box-body">
-            <table id="products-table" class="table table-bordered table-hover table-striped">
-                <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Name</th>
-                    <th>Price</th>
-                    <th>Qty.</th>
-                    <th>Image</th>
-                    <th>Category</th>
-                    <th>Actions</th>
-                </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
+            <div class="table-responsive">
+                <table id="products-table" class="table table-hover">
+                    <thead>
+                    <tr>
+                        <th style="width: 56px;">ID</th>
+                        <th>SKU</th>
+                        <th>Name</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Stock</th>
+                        <th>Image</th>
+                        <th style="width: 205px;">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
         </div>
-        <!-- /.box-body -->
     </div>
 
     @include('products.form')
-
 @endsection
 
 @section('bot')
+    <script src="{{ asset('assets/bower_components/datatables.net/js/jquery.dataTables.min.js') }}"></script>
+    <script src="{{ asset('assets/bower_components/datatables.net-bs/js/dataTables.bootstrap.min.js') }}"></script>
+    <script>
+        var previewObjectUrl = null;
+        var basePdfUrl = "{{ route('exportPDF.productsAll') }}";
+        var baseExcelUrl = "{{ route('exportExcel.productsAll') }}";
 
-    <!-- DataTables -->
-    <script src=" {{ asset('assets/bower_components/datatables.net/js/jquery.dataTables.min.js') }} "></script>
-    <script src="{{ asset('assets/bower_components/datatables.net-bs/js/dataTables.bootstrap.min.js') }} "></script>
+        function revokePreviewUrl() {
+            if (previewObjectUrl) {
+                URL.revokeObjectURL(previewObjectUrl);
+                previewObjectUrl = null;
+            }
+        }
 
-    {{-- Validator --}}
-    <script src="{{ asset('assets/validator/validator.min.js') }}"></script>
+        function syncExportLinks() {
+            var params = $.param({
+                category_id: $('#filter-category').val() || undefined,
+                stock_status: $('#filter-stock').val() || undefined
+            });
+            var suffix = params ? ('?' + params) : '';
+            $('#export-products-pdf').attr('href', basePdfUrl + suffix);
+            $('#export-products-excel').attr('href', baseExcelUrl + suffix);
+        }
 
-    {{--<script>--}}
-    {{--$(function () {--}}
-    {{--$('#items-table').DataTable()--}}
-    {{--$('#example2').DataTable({--}}
-    {{--'paging'      : true,--}}
-    {{--'lengthChange': false,--}}
-    {{--'searching'   : false,--}}
-    {{--'ordering'    : true,--}}
-    {{--'info'        : true,--}}
-    {{--'autoWidth'   : false--}}
-    {{--})--}}
-    {{--})--}}
-    {{--</script>--}}
-
-    <script type="text/javascript">
-        var table = $('#products-table').DataTable({
-            processing: true,
-            serverSide: true,
-            ajax: "{{ route('api.products') }}",
+        var productsTable = initCrudPage({
+            tableSelector: '#products-table',
+            ajaxUrl: "{{ route('api.products') }}",
+            ajaxData: function (d) {
+                d.category_id = $('#filter-category').val();
+                d.stock_status = $('#filter-stock').val();
+            },
+            resourceUrl: "{{ url('products') }}",
+            addTitle: 'Add Product',
+            editTitle: 'Edit Product',
+            emptyMessage: 'No products match the current filters.',
+            fields: ['sku', 'name', 'price', 'qty', 'unit', 'reorder_level', 'category_id'],
+            onAdd: function ($form) {
+                revokePreviewUrl();
+                $form.find('#unit').val('pcs');
+                $form.find('#reorder_level').val(5);
+                $('#image-preview-wrap').addClass('hidden');
+                $('#remove-image-wrap').addClass('hidden');
+                $('#remove_image').prop('checked', false);
+                $('#image-preview').attr('src', '');
+            },
+            onEdit: function (data, $form) {
+                revokePreviewUrl();
+                $form.find('#unit').val(data.unit || 'pcs');
+                $form.find('#reorder_level').val(data.reorder_level ?? 5);
+                $('#remove_image').prop('checked', false);
+                if (data.image) {
+                    $('#image-preview').attr('src', data.image);
+                    $('#image-preview-wrap').removeClass('hidden');
+                    $('#remove-image-wrap').removeClass('hidden');
+                } else {
+                    $('#image-preview-wrap').addClass('hidden');
+                    $('#remove-image-wrap').addClass('hidden');
+                    $('#image-preview').attr('src', '');
+                }
+            },
             columns: [
-                {data: 'id', name: 'id'},
-                {data: 'nama', name: 'nama'},
-                {data: 'harga', name: 'harga'},
-                {data: 'qty', name: 'qty'},
-                {data: 'show_photo', name: 'show_photo'},
-                {data: 'category_name', name: 'category_name'},
+                {data: 'id', name: 'products.id'},
+                {data: 'sku', name: 'products.sku', className: 'ims-num'},
+                {data: 'product_link', name: 'products.name'},
+                {data: 'category_name', name: 'category.name'},
+                {data: 'price', name: 'products.price', className: 'ims-num'},
+                {data: 'qty', name: 'products.qty', className: 'ims-num'},
+                {data: 'show_photo', name: 'show_photo', orderable: false, searchable: false},
                 {data: 'action', name: 'action', orderable: false, searchable: false}
             ]
         });
 
-        function addForm() {
-            save_method = "add";
-            $('input[name=_method]').val('POST');
-            $('#modal-form').modal('show');
-            $('#modal-form form')[0].reset();
-            $('.modal-title').text('Add Products');
-        }
+        $('#image').on('change', function () {
+            revokePreviewUrl();
+            var file = this.files && this.files[0];
+            if (file) {
+                previewObjectUrl = URL.createObjectURL(file);
+                $('#image-preview').attr('src', previewObjectUrl);
+                $('#image-preview-wrap').removeClass('hidden');
+                $('#remove_image').prop('checked', false);
+            }
+        });
 
-        function editForm(id) {
-            save_method = 'edit';
-            $('input[name=_method]').val('PATCH');
-            $('#modal-form form')[0].reset();
-            $.ajax({
-                url: "{{ url('products') }}" + '/' + id + "/edit",
-                type: "GET",
-                dataType: "JSON",
-                success: function(data) {
-                    $('#modal-form').modal('show');
-                    $('.modal-title').text('Edit Products');
+        $('#filter-category, #filter-stock').on('change', function () {
+            syncExportLinks();
+            productsTable.ajax.reload();
+        });
 
-                    $('#id').val(data.id);
-                    $('#nama').val(data.nama);
-                    $('#harga').val(data.harga);
-                    $('#qty').val(data.qty);
-                    $('#category_id').val(data.category_id);
-                },
-                error : function() {
-                    alert("Nothing Data");
-                }
-            });
-        }
-
-        function deleteData(id){
-            var csrf_token = $('meta[name="csrf-token"]').attr('content');
-            swal({
-                title: 'Are you sure?',
-                text: "You won't be able to revert this!",
-                type: 'warning',
-                showCancelButton: true,
-                cancelButtonColor: '#d33',
-                confirmButtonColor: '#3085d6',
-                confirmButtonText: 'Yes, delete it!'
-            }).then(function () {
-                $.ajax({
-                    url : "{{ url('products') }}" + '/' + id,
-                    type : "POST",
-                    data : {'_method' : 'DELETE', '_token' : csrf_token},
-                    success : function(data) {
-                        table.ajax.reload();
-                        swal({
-                            title: 'Success!',
-                            text: data.message,
-                            type: 'success',
-                            timer: '1500'
-                        })
-                    },
-                    error : function () {
-                        swal({
-                            title: 'Oops...',
-                            text: data.message,
-                            type: 'error',
-                            timer: '1500'
-                        })
-                    }
-                });
-            });
-        }
-
-        $(function(){
-            $('#modal-form form').validator().on('submit', function (e) {
-                if (!e.isDefaultPrevented()){
-                    var id = $('#id').val();
-                    if (save_method == 'add') url = "{{ url('products') }}";
-                    else url = "{{ url('products') . '/' }}" + id;
-
-                    $.ajax({
-                        url : url,
-                        type : "POST",
-                        //hanya untuk input data tanpa dokumen
-//                      data : $('#modal-form form').serialize(),
-                        data: new FormData($("#modal-form form")[0]),
-                        contentType: false,
-                        processData: false,
-                        success : function(data) {
-                            $('#modal-form').modal('hide');
-                            table.ajax.reload();
-                            swal({
-                                title: 'Success!',
-                                text: data.message,
-                                type: 'success',
-                                timer: '1500'
-                            })
-                        },
-                        error : function(data){
-                            swal({
-                                title: 'Oops...',
-                                text: data.message,
-                                type: 'error',
-                                timer: '1500'
-                            })
-                        }
-                    });
-                    return false;
-                }
-            });
+        $('#filter-reset').on('click', function () {
+            $('#filter-category').val('');
+            $('#filter-stock').val('');
+            syncExportLinks();
+            productsTable.ajax.reload();
         });
     </script>
-
 @endsection

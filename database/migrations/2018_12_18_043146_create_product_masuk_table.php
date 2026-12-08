@@ -33,6 +33,6 @@ class CreateProductMasukTable extends Migration
      */
     public function down()
     {
-        Schema::dropIfExists('product_keluar');
+        Schema::dropIfExists('product_masuk');
     }
 }
