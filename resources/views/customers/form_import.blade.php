@@ -1,60 +1,30 @@
-<div class="row">
-    <!-- left column -->
-    <div class="col-md-6">
-        <!-- general form elements -->
-        <div class="box box-primary">
-            <div class="box-header with-border">
-                <h3 class="box-title">Import Customer Data</h3>
-                <br><br>
-                @if(session('success'))
-                    <div class="alert alert-success alert-dismissible ">
-                        <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
-                        <i class="icon fa fa-check"></i> Success!&nbsp;
-                        {{ session('success') }}
-                    </div>
-                @endif
-
-                @if(session('error'))
-                    <div class="alert alert-danger alert-dismissible">
-                        <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
-                        <i class="icon fa fa-ban"></i> Error!&nbsp;
-                        {{ session('error') }}
-                    </div>
-                @endif
-            </div>
-            <!-- /.box-header -->
-            <!-- form start -->
-            <form role="form"  action="{{ route('import.customers') }}" method="post" enctype="multipart/form-data">
+<div class="modal fade" id="modal-import" tabindex="-1" role="dialog" aria-labelledby="modal-import-title" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="{{ route('import.customers') }}" method="post" enctype="multipart/form-data">
                 @csrf
-                <div class="box-body">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                    <h3 class="modal-title" id="modal-import-title">Import Customers</h3>
+                </div>
+                <div class="modal-body">
+                    <p style="font-size: 13px; color: var(--ims-text-subtle); margin-bottom: 14px;">
+                        Upload an Excel spreadsheet (<code>.xls</code> or <code>.xlsx</code>) with header columns:
+                        <code>name</code>, <code>address</code>, <code>email</code>, <code>phone</code>.
+                        Existing emails are updated in place.
+                    </p>
                     <div class="form-group">
-                        <label for="exampleInputFile" >
-                            Input File
-                        </label>
-                        <input type="file" id="file" name="file">
-                        <p class="text-danger">{{ $errors->first('file') }}</p>
+                        <label for="customers-import-file">Spreadsheet File</label>
+                        <input type="file" id="customers-import-file" name="file" class="form-control" accept=".xls,.xlsx" required>
                     </div>
                 </div>
-
-
-                <!-- /.box-body -->
-
-                <div class="box-footer">
-                    <button type="submit" class="btn btn-success">Submit</button>
-                </div>
-
-                <div class="box-body">
-                <div class="alert alert-warning alert-dismissible">
-                    <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
-                    <i class="icon fa fa-warning"></i> Attention! &nbsp;
-                    File Data Customer Only Type (.xls, .xlsx)
-                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default pull-left" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa fa-upload"></i> Import</button>
                 </div>
             </form>
         </div>
-
-
-        <!-- /.box -->
     </div>
-
 </div>

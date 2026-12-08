@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers;
 
-
 use App\Exports\ExportSales;
 use App\Imports\SalesImport;
 use App\Sale;
-use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
+use Maatwebsite\Excel\Validators\ValidationException as ExcelValidationException;
+use Throwable;
 use Yajra\DataTables\Facades\DataTables;
-
 
 class SaleController extends Controller
 {
@@ -18,154 +20,108 @@ class SaleController extends Controller
     {
         $this->middleware('role:admin,staff');
     }
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
+
     public function index()
     {
-        $sales = Sale::all();
         return view('sales.index');
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
     public function store(Request $request)
     {
-        $this->validate($request, [
-            'nama'      => 'required',
-            'alamat'    => 'required',
-            'email'     => 'required|unique:customers',
-            'telepon'   => 'required',
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'address' => ['required', 'string', 'min:2', 'max:1000'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:sales,email'],
+            'phone' => ['required', 'string', 'min:2', 'max:50'],
         ]);
 
-        Sale::create($request->all());
+        Sale::create($validated);
 
         return response()->json([
-            'success'    => true,
-            'message'    => 'Sales Created'
+            'success' => true,
+            'message' => 'Sales representative created.',
         ]);
-
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function edit($id)
     {
-        $sale = Sale::find($id);
-        return $sale;
+        return Sale::findOrFail($id);
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function update(Request $request, $id)
     {
-        $this->validate($request, [
-            'nama'      => 'required|string|min:2',
-            'alamat'    => 'required|string|min:2',
-            'email'     => 'required|string|email|max:255|unique:sales',
-            'telepon'   => 'required|string|min:2',
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'address' => ['required', 'string', 'min:2', 'max:1000'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('sales', 'email')->ignore($id)],
+            'phone' => ['required', 'string', 'min:2', 'max:50'],
         ]);
 
         $sale = Sale::findOrFail($id);
-
-        $sale->update($request->all());
+        $sale->update($validated);
 
         return response()->json([
-            'success'    => true,
-            'message'    => 'Sale Updated'
+            'success' => true,
+            'message' => 'Sales representative updated.',
         ]);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function destroy($id)
     {
-        Sale::destroy($id);
+        $sale = Sale::findOrFail($id);
+        $sale->delete();
 
         return response()->json([
-            'success'    => true,
-            'message'    => 'Sales Delete'
+            'success' => true,
+            'message' => 'Sales representative deleted.',
         ]);
     }
 
     public function apiSales()
     {
-        $sales = Sale::all();
-
-        return Datatables::of($sales)
-            ->addColumn('action', function($sales){
-                return'<a onclick="editForm('. $sales->id .')" class="btn btn-primary btn-xs"><i class="glyphicon glyphicon-edit"></i> Edit</a> ' .
-                    '<a onclick="deleteData('. $sales->id .')" class="btn btn-danger btn-xs"><i class="glyphicon glyphicon-trash"></i> Delete</a>';
+        return DataTables::eloquent(Sale::query())
+            ->addColumn('action', function (Sale $sale) {
+                return '<div class="ims-row-actions">'
+                    .'<button type="button" onclick="editForm('.$sale->id.')" class="btn btn-default btn-xs"><i class="fa fa-pencil"></i> Edit</button> '
+                    .'<button type="button" onclick="deleteData('.$sale->id.')" class="btn btn-danger btn-xs"><i class="fa fa-trash-o"></i> Delete</button>'
+                    .'</div>';
             })
-            ->rawColumns(['action'])->make(true);
+            ->rawColumns(['action'])
+            ->make(true);
     }
 
     public function ImportExcel(Request $request)
     {
-        //Validasi
-        $this->validate($request, [
-            'file' => 'required|mimes:xls,xlsx'
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xls,xlsx', 'max:5120'],
         ]);
 
-        if ($request->hasFile('file')) {
-            //UPLOAD FILE
-            $file = $request->file('file'); //GET FILE
-            Excel::import(new SalesImport, $file); //IMPORT FILE
-            return redirect()->back()->with(['success' => 'Upload file data sales !']);
-        }
+        try {
+            DB::transaction(function () use ($request) {
+                Excel::import(new SalesImport, $request->file('file'));
+            });
 
-        return redirect()->back()->with(['error' => 'Please choose file before!']);
+            return redirect()->back()->with('success', 'Sales data imported successfully.');
+        } catch (ExcelValidationException $e) {
+            $firstError = $e->failures()[0]->errors()[0] ?? 'Invalid spreadsheet rows.';
+            $row = $e->failures()[0]->row() ?? '?';
+
+            return redirect()->back()->with('error', "Import failed at row {$row}: {$firstError}");
+        } catch (Throwable $e) {
+            return redirect()->back()->with('error', 'Import failed. Verify columns: name, address, email, phone.');
+        }
     }
 
     public function exportSalesAll()
     {
-        $sales = Sale::all();
-        $pdf = PDF::loadView('sales.SalesAllPDF',compact('sales'));
+        $sales = Sale::orderBy('id')->get();
+        $pdf = PDF::loadView('sales.SalesAllPDF', compact('sales'));
+
         return $pdf->download('sales.pdf');
     }
 
     public function exportExcel()
     {
-        return (new ExportSales())->download('sales.xlsx');
+        return (new ExportSales)->download('sales.xlsx');
     }
 }
