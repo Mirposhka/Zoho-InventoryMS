@@ -1,194 +1,83 @@
 @extends('layouts.master')
 
+@section('title', 'Sales Representatives | Inventory MS')
 
 @section('top')
-    <!-- DataTables --><!-- Log on to codeastro.com for more projects! -->
     <link rel="stylesheet" href="{{ asset('assets/bower_components/datatables.net-bs/css/dataTables.bootstrap.min.css') }}">
 @endsection
 
 @section('content')
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible" role="status">
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            {{ session('success') }}
+        </div>
+    @endif
+
+    @if(session('error') || $errors->has('file'))
+        <div class="alert alert-danger alert-dismissible" role="alert">
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            {{ session('error') ?: $errors->first('file') }}
+        </div>
+    @endif
+
     <div class="box">
-
-        <div class="box-header">
-            <h3 class="box-title">Data Sales</h3>
+        <div class="ims-page-header">
+            <div>
+                <h1 class="ims-page-title">Sales Representatives</h1>
+                <p class="ims-page-subtitle">Manage sales team directory and bulk-import records. <span class="ims-kbd-hint"><kbd>/</kbd> search &middot; <kbd>n</kbd> new</span></p>
+            </div>
+            <div class="ims-actions">
+                <button type="button" class="btn btn-default" data-toggle="modal" data-target="#modal-import"><i class="fa fa-upload"></i> Import Excel</button>
+                <a href="{{ route('exportPDF.salesAll') }}" class="btn btn-default"><i class="fa fa-file-pdf-o"></i> Export PDF</a>
+                <a href="{{ route('exportExcel.salesAll') }}" class="btn btn-default"><i class="fa fa-file-excel-o"></i> Export Excel</a>
+                <button type="button" onclick="addForm()" class="btn btn-primary"><i class="fa fa-plus"></i> Add Sales Rep</button>
+            </div>
         </div>
 
-        <div class="box-header">
-            <a onclick="addForm()" class="btn btn-primary" >Add Customers</a>
-            <a href="{{ route('exportPDF.salesAll') }}" class="btn btn-danger">Export PDF</a>
-            <a href="{{ route('exportExcel.salesAll') }}" class="btn btn-success">Export Excel</a>
-        </div>
-
-
-        <!-- /.box-header -->
         <div class="box-body">
-            <table id="sales-table" class="table table-striped">
-                <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Name</th>
-                    <th>Address</th>
-                    <th>Email</th>
-                    <th>Phone</th>
-                    <th></th>
-                </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
-        </div><!-- Log on to codeastro.com for more projects! -->
-        <!-- /.box-body -->
+            <div class="table-responsive">
+                <table id="sales-table" class="table table-hover">
+                    <thead>
+                    <tr>
+                        <th style="width: 64px;">ID</th>
+                        <th>Name</th>
+                        <th>Address</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th style="width: 150px;">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
     @include('sales.form_import')
-
     @include('sales.form')
-
 @endsection
 
 @section('bot')
-
-    <!-- DataTables -->
-    <script src=" {{ asset('assets/bower_components/datatables.net/js/jquery.dataTables.min.js') }} "></script>
-    <script src="{{ asset('assets/bower_components/datatables.net-bs/js/dataTables.bootstrap.min.js') }} "></script>
-
-    {{-- Validator --}}
-    <script src="{{ asset('assets/validator/validator.min.js') }}"></script>
-
-    {{--<script>--}}
-    {{--$(function () {--}}
-    {{--$('#items-table').DataTable()--}}
-    {{--$('#example2').DataTable({--}}
-    {{--'paging'      : true,--}}
-    {{--'lengthChange': false,--}}
-    {{--'searching'   : false,--}}
-    {{--'ordering'    : true,--}}
-    {{--'info'        : true,--}}
-    {{--'autoWidth'   : false--}}
-    {{--})--}}
-    {{--})--}}
-    {{--</script>--}}
-
-    <script type="text/javascript">
-        var table = $('#sales-table').DataTable({
-            processing: true,
-            serverSide: true,
-            ajax: "{{ route('api.sales') }}",
+    <script src="{{ asset('assets/bower_components/datatables.net/js/jquery.dataTables.min.js') }}"></script>
+    <script src="{{ asset('assets/bower_components/datatables.net-bs/js/dataTables.bootstrap.min.js') }}"></script>
+    <script>
+        initCrudPage({
+            tableSelector: '#sales-table',
+            ajaxUrl: "{{ route('api.sales') }}",
+            resourceUrl: "{{ url('sales') }}",
+            addTitle: 'Add Sales Representative',
+            editTitle: 'Edit Sales Representative',
+            emptyMessage: 'No sales representatives yet. Click "Add Sales Rep" or "Import Excel".',
+            fields: ['name', 'address', 'email', 'phone'],
             columns: [
                 {data: 'id', name: 'id'},
-                {data: 'nama', name: 'nama'},
-                {data: 'alamat', name: 'alamat'},
+                {data: 'name', name: 'name'},
+                {data: 'address', name: 'address'},
                 {data: 'email', name: 'email'},
-                {data: 'telepon', name: 'telepon'},
+                {data: 'phone', name: 'phone'},
                 {data: 'action', name: 'action', orderable: false, searchable: false}
             ]
         });
-
-        function addForm() {
-            save_method = "add";
-            $('input[name=_method]').val('POST');
-            $('#modal-form').modal('show');
-            $('#modal-form form')[0].reset();
-            $('.modal-title').text('Add Sales');
-        }
-
-        function editForm(id) {
-            save_method = 'edit';
-            $('input[name=_method]').val('PATCH');
-            $('#modal-form form')[0].reset();
-            $.ajax({
-                url: "{{ url('sales') }}" + '/' + id + "/edit",
-                type: "GET",
-                dataType: "JSON",
-                success: function(data) {
-                    $('#modal-form').modal('show');
-                    $('.modal-title').text('Edit Sales');
-
-                    $('#id').val(data.id);
-                    $('#nama').val(data.nama);
-                    $('#alamat').val(data.alamat);
-                    $('#email').val(data.email);
-                    $('#telepon').val(data.telepon);
-                },
-                error : function() {
-                    alert("Nothing Data");
-                }
-            });
-        }
-
-        function deleteData(id){
-            var csrf_token = $('meta[name="csrf-token"]').attr('content');
-            swal({
-                title: 'Are you sure?',
-                text: "You won't be able to revert this!",
-                type: 'warning',
-                showCancelButton: true,
-                cancelButtonColor: '#d33',
-                confirmButtonColor: '#3085d6',
-                confirmButtonText: 'Yes, delete it!'
-            }).then(function () {
-                $.ajax({
-                    url : "{{ url('sales') }}" + '/' + id,
-                    type : "POST",
-                    data : {'_method' : 'DELETE', '_token' : csrf_token},
-                    success : function(data) {
-                        table.ajax.reload();
-                        swal({
-                            title: 'Success!',
-                            text: data.message,
-                            type: 'success',
-                            timer: '1500'
-                        })
-                    },
-                    error : function () {
-                        swal({
-                            title: 'Oops...',
-                            text: data.message,
-                            type: 'error',
-                            timer: '1500'
-                        })
-                    }
-                });
-            });
-        }
-
-        $(function(){
-            $('#modal-form form').validator().on('submit', function (e) {
-                if (!e.isDefaultPrevented()){
-                    var id = $('#id').val();
-                    if (save_method == 'add') url = "{{ url('sales') }}";
-                    else url = "{{ url('sales') . '/' }}" + id;
-
-                    $.ajax({
-                        url : url,
-                        type : "POST",
-                        //hanya untuk input data tanpa dokumen
-//                      data : $('#modal-form form').serialize(),
-                        data: new FormData($("#modal-form form")[0]),
-                        contentType: false,
-                        processData: false,
-                        success : function(data) {
-                            $('#modal-form').modal('hide');
-                            table.ajax.reload();
-                            swal({
-                                title: 'Success!',
-                                text: data.message,
-                                type: 'success',
-                                timer: '1500'
-                            })
-                        },
-                        error : function(data){
-                            swal({
-                                title: 'Oops...',
-                                text: data.message,
-                                type: 'error',
-                                timer: '1500'
-                            })
-                        }
-                    });
-                    return false;
-                }
-            });
-        });
     </script>
-
 @endsection
