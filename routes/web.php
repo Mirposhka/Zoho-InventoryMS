@@ -7,16 +7,21 @@ use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\OutgoingProductController;
 use App\Http\Controllers\ProductController;
-use App\Http\Controllers\ProductKeluarController;
-use App\Http\Controllers\ProductMasukController;
+use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserController;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('auth.login');
+    return Auth::check()
+        ? redirect()->route('home')
+        : redirect()->route('login');
 });
 
 Route::get('login', [LoginController::class, 'showLoginForm'])->name('login');
@@ -34,48 +39,59 @@ Route::post('password/reset', [ResetPasswordController::class, 'reset'])->name('
 Route::get('/home', [HomeController::class, 'index'])->name('home');
 
 Route::middleware('auth')->group(function () {
-    Route::get('dashboard', function () {
-        return view('layouts.master');
-    });
+    Route::redirect('dashboard', '/home');
+    Route::post('/account/password', [LoginController::class, 'updatePassword'])->name('account.password');
 
-    Route::resource('categories', CategoryController::class);
+    Route::resource('categories', CategoryController::class)->except(['create', 'show']);
     Route::get('/apiCategories', [CategoryController::class, 'apiCategories'])->name('api.categories');
     Route::get('/exportCategoriesAll', [CategoryController::class, 'exportCategoriesAll'])->name('exportPDF.categoriesAll');
     Route::get('/exportCategoriesAllExcel', [CategoryController::class, 'exportExcel'])->name('exportExcel.categoriesAll');
 
-    Route::resource('customers', CustomerController::class);
+    Route::resource('customers', CustomerController::class)->except(['create', 'show']);
     Route::get('/apiCustomers', [CustomerController::class, 'apiCustomers'])->name('api.customers');
     Route::post('/importCustomers', [CustomerController::class, 'ImportExcel'])->name('import.customers');
     Route::get('/exportCustomersAll', [CustomerController::class, 'exportCustomersAll'])->name('exportPDF.customersAll');
     Route::get('/exportCustomersAllExcel', [CustomerController::class, 'exportExcel'])->name('exportExcel.customersAll');
 
-    Route::resource('sales', SaleController::class);
+    Route::resource('sales', SaleController::class)->except(['create', 'show']);
     Route::get('/apiSales', [SaleController::class, 'apiSales'])->name('api.sales');
     Route::post('/importSales', [SaleController::class, 'ImportExcel'])->name('import.sales');
     Route::get('/exportSalesAll', [SaleController::class, 'exportSalesAll'])->name('exportPDF.salesAll');
     Route::get('/exportSalesAllExcel', [SaleController::class, 'exportExcel'])->name('exportExcel.salesAll');
 
-    Route::resource('suppliers', SupplierController::class);
+    Route::resource('suppliers', SupplierController::class)->except(['create', 'show']);
     Route::get('/apiSuppliers', [SupplierController::class, 'apiSuppliers'])->name('api.suppliers');
     Route::post('/importSuppliers', [SupplierController::class, 'ImportExcel'])->name('import.suppliers');
-    Route::get('/exportSupplierssAll', [SupplierController::class, 'exportSuppliersAll'])->name('exportPDF.suppliersAll');
+    Route::get('/exportSuppliersAll', [SupplierController::class, 'exportSuppliersAll'])->name('exportPDF.suppliersAll');
     Route::get('/exportSuppliersAllExcel', [SupplierController::class, 'exportExcel'])->name('exportExcel.suppliersAll');
 
-    Route::resource('products', ProductController::class);
+    Route::resource('products', ProductController::class)->except(['create']);
     Route::get('/apiProducts', [ProductController::class, 'apiProducts'])->name('api.products');
+    Route::get('/exportProductsAll', [ProductController::class, 'exportProductsAll'])->name('exportPDF.productsAll');
+    Route::get('/exportProductsAllExcel', [ProductController::class, 'exportExcel'])->name('exportExcel.productsAll');
 
-    Route::resource('productsOut', ProductKeluarController::class);
-    Route::get('/apiProductsOut', [ProductKeluarController::class, 'apiProductsOut'])->name('api.productsOut');
-    Route::get('/exportProductKeluarAll', [ProductKeluarController::class, 'exportProductKeluarAll'])->name('exportPDF.productKeluarAll');
-    Route::get('/exportProductKeluarAllExcel', [ProductKeluarController::class, 'exportExcel'])->name('exportExcel.productKeluarAll');
-    Route::get('/exportProductKeluar/{id}', [ProductKeluarController::class, 'exportProductKeluar'])->name('exportPDF.productKeluar');
+    Route::resource('purchases', PurchaseController::class)->except(['create', 'show']);
+    Route::get('/apiPurchases', [PurchaseController::class, 'apiPurchases'])->name('api.purchases');
+    Route::get('/exportPurchasesAll', [PurchaseController::class, 'exportPurchasesAll'])->name('exportPDF.purchasesAll');
+    Route::get('/exportPurchasesAllExcel', [PurchaseController::class, 'exportExcel'])->name('exportExcel.purchasesAll');
+    Route::get('/exportPurchase/{id}', [PurchaseController::class, 'exportPurchase'])->name('exportPDF.purchase');
 
-    Route::resource('productsIn', ProductMasukController::class);
-    Route::get('/apiProductsIn', [ProductMasukController::class, 'apiProductsIn'])->name('api.productsIn');
-    Route::get('/exportProductMasukAll', [ProductMasukController::class, 'exportProductMasukAll'])->name('exportPDF.productMasukAll');
-    Route::get('/exportProductMasukAllExcel', [ProductMasukController::class, 'exportExcel'])->name('exportExcel.productMasukAll');
-    Route::get('/exportProductMasuk/{id}', [ProductMasukController::class, 'exportProductMasuk'])->name('exportPDF.productMasuk');
+    Route::resource('outgoing', OutgoingProductController::class)->except(['create', 'show']);
+    Route::get('/apiOutgoing', [OutgoingProductController::class, 'apiOutgoing'])->name('api.outgoing');
+    Route::get('/exportOutgoingAll', [OutgoingProductController::class, 'exportOutgoingAll'])->name('exportPDF.outgoingAll');
+    Route::get('/exportOutgoingAllExcel', [OutgoingProductController::class, 'exportExcel'])->name('exportExcel.outgoingAll');
+    Route::get('/exportOutgoing/{id}', [OutgoingProductController::class, 'exportOutgoing'])->name('exportPDF.outgoing');
 
-    Route::resource('user', UserController::class);
+    Route::get('/stock-movements', [StockMovementController::class, 'index'])->name('stockMovements.index');
+    Route::get('/apiStockMovements', [StockMovementController::class, 'apiMovements'])->name('api.stockMovements');
+    Route::post('/stock-movements/adjust', [StockMovementController::class, 'adjust'])->name('stockMovements.adjust');
+    Route::get('/exportStockMovementsAll', [StockMovementController::class, 'exportPdf'])->name('exportPDF.stockMovementsAll');
+    Route::get('/exportStockMovementsAllExcel', [StockMovementController::class, 'exportExcel'])->name('exportExcel.stockMovementsAll');
+
+    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/pdf', [ReportController::class, 'exportPdf'])->name('reports.pdf');
+    Route::get('/api/search', [ReportController::class, 'globalSearch'])->name('api.globalSearch');
+
+    Route::resource('user', UserController::class)->except(['create', 'show']);
     Route::get('/apiUser', [UserController::class, 'apiUsers'])->name('api.users');
 });
