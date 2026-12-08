@@ -1,71 +1,66 @@
 @extends('layouts.master')
-@section('top')
-<style type="text/css">
-    .row-centered
-    {
-        text-align: center;
-    }
-    .col-centered
-    {
-        display: inline-block;
-        float: none;
-        text-align: left;
-        margin-right: -4px;
-    }
-</style>
-@stop
-@section('content')
-<!-- Log on to codeastro.com for more projects! -->
-<div class="box box-success">
 
-    <div class="box-header">
-        <h3 class="box-title">Add Users</h3>
-    </div>
-    <div class="box-body">
-        <div class="row row-centered">
-            <div class="col-md-8 col-centered">
-                <form class="form-auth-small" method="POST" action="{{ route('register') }}">
-                    @csrf
-                    <div class="form-group">
-                        <label for="signup-email" class="control-label sr-only">Name</label>
-                        <input type="text" class="form-control{{ $errors->has('name') ? ' is-invalid' : '' }}" id="signup-email"name="name" value="{{ old('name') }}" required autofocus placeholder="Name">
-                        @if ($errors->has('name'))
-                        <span class="invalid-feedback" role="alert">
-                            <strong>{{ $errors->first('name') }}</strong>
-                        </span>
-                        @endif
-                    </div>
-                    <div class="form-group">
-                        <label for="signup-password" class="control-label sr-only">Email</label>
-                        <input type="email" class="form-control{{ $errors->has('email') ? ' is-invalid' : '' }}" name="email" value="{{ old('email') }}" required placeholder="Email">
-                        @if ($errors->has('email'))
-                        <span class="invalid-feedback" role="alert">
-                            <strong>{{ $errors->first('email') }}</strong>
-                        </span>
-                        @endif
-                    </div>
-                    <div class="form-group">
-                        <label for="signup-password" class="control-label sr-only">Password</label>
-                        <input type="password" class="form-control{{ $errors->has('password') ? ' is-invalid' : '' }}" name="password" required placeholder="Password">
-                        @if ($errors->has('password'))
-                        <span class="invalid-feedback" role="alert">
-                            <strong>{{ $errors->first('password') }}</strong>
-                        </span>
-                        @endif
-                    </div>
-                    <div class="form-group">
-                        <label for="signup-password" class="control-label sr-only">Confirm Password</label>
-                        <input id="password-confirm" type="password" class="form-control" placeholder="Confirm Password" name="password_confirmation" required>
-                    </div>
-                    <br>
-                    <button type="submit" class="btn btn-primary btn-md btn-block">REGISTER</button>
-                </form>
+@section('title', 'Add User | Inventory MS')
+
+@section('content')
+    <div class="box" style="max-width: 640px;">
+        <div class="ims-page-header">
+            <div>
+                <h1 class="ims-page-title">Add System User</h1>
+                <p class="ims-page-subtitle">Create a new administrator or staff account.</p>
             </div>
+            <a href="{{ route('user.index') }}" class="btn btn-default">Back to Users</a>
         </div>
-        <div class="col-md-4">
-            <a href="/user" class="btn btn-danger">Back</a>
+
+        <div class="box-body">
+            <form method="POST" action="{{ route('register') }}">
+                @csrf
+
+                <div class="form-group {{ $errors->has('name') ? 'has-error' : '' }}">
+                    <label for="register-name">Full Name</label>
+                    <input type="text" id="register-name" name="name" class="form-control" value="{{ old('name') }}" required autofocus>
+                    @if ($errors->has('name'))
+                        <span class="help-block" role="alert">{{ $errors->first('name') }}</span>
+                    @endif
+                </div>
+
+                <div class="form-group {{ $errors->has('email') ? 'has-error' : '' }}">
+                    <label for="register-email">Email Address</label>
+                    <input type="email" id="register-email" name="email" class="form-control" value="{{ old('email') }}" required>
+                    @if ($errors->has('email'))
+                        <span class="help-block" role="alert">{{ $errors->first('email') }}</span>
+                    @endif
+                </div>
+
+                <div class="form-group {{ $errors->has('role') ? 'has-error' : '' }}">
+                    <label for="register-role">Role</label>
+                    <select id="register-role" name="role" class="form-control" required>
+                        <option value="staff" {{ old('role', 'staff') === 'staff' ? 'selected' : '' }}>Staff</option>
+                        <option value="admin" {{ old('role') === 'admin' ? 'selected' : '' }}>Admin</option>
+                    </select>
+                    @if ($errors->has('role'))
+                        <span class="help-block" role="alert">{{ $errors->first('role') }}</span>
+                    @endif
+                </div>
+
+                <div class="form-group {{ $errors->has('password') ? 'has-error' : '' }}">
+                    <label for="register-password">Password</label>
+                    <input type="password" id="register-password" name="password" class="form-control" minlength="6" required>
+                    @if ($errors->has('password'))
+                        <span class="help-block" role="alert">{{ $errors->first('password') }}</span>
+                    @endif
+                </div>
+
+                <div class="form-group">
+                    <label for="register-password-confirm">Confirm Password</label>
+                    <input type="password" id="register-password-confirm" name="password_confirmation" class="form-control" minlength="6" required>
+                </div>
+
+                <div style="margin-top: 20px;">
+                    <button type="submit" class="btn btn-primary">Create User</button>
+                    <a href="{{ route('user.index') }}" class="btn btn-default">Cancel</a>
+                </div>
+            </form>
         </div>
     </div>
-</div>
-</div>
-@stop
+@endsection

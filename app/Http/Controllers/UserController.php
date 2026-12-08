@@ -2,151 +2,132 @@
 
 namespace App\Http\Controllers;
 
-use App\Exports\ExportSuppliers;
-use App\Imports\SuppliersImport;
 use App\User;
-use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Illuminate\Http\Request;
-use Maatwebsite\Excel\Facades\Excel;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
 
-class UserController extends Controller {
-	public function __construct() {
-		$this->middleware('role:admin,staff');
-	}
-	/**
-	 * Display a listing of the resource.
-	 *
-	 * @return \Illuminate\Http\Response
-	 */
-	public function index() {
-		$users = User::all();
-		return view('user.index');
-	}
+class UserController extends Controller
+{
+    public function __construct()
+    {
+        $this->middleware('role:admin');
+    }
 
-	/**
-	 * Show the form for creating a new resource.
-	 *
-	 * @return \Illuminate\Http\Response
-	 */
-	public function create() {
-		//
-	}
+    public function index()
+    {
+        return view('user.index');
+    }
 
-	/**
-	 * Store a newly created resource in storage.
-	 *
-	 * @param  \Illuminate\Http\Request  $request
-	 * @return \Illuminate\Http\Response
-	 */
-	public function store(Request $request) {
-		$this->validate($request, [
-			'name' => 'required',
-			'email' => 'required|unique:suppliers',
-		]);
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'role' => ['required', Rule::in(['admin', 'staff'])],
+            'password' => ['required', 'string', 'min:6'],
+        ]);
 
-		User::create($request->all());
+        $user = new User([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+        ]);
+        $user->role = $validated['role'];
+        $user->save();
 
-		return response()->json([
-			'success' => true,
-			'message' => 'Suppliers Created',
-		]);
+        return response()->json([
+            'success' => true,
+            'message' => 'User created.',
+        ]);
+    }
 
-	}
+    public function edit($id)
+    {
+        return User::findOrFail($id);
+    }
 
-	/**
-	 * Display the specified resource.
-	 *
-	 * @param  int  $id
-	 * @return \Illuminate\Http\Response
-	 */
-	public function show($id) {
-		//
-	}
+    public function update(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($id)],
+            'role' => ['required', Rule::in(['admin', 'staff'])],
+            'password' => ['nullable', 'string', 'min:6'],
+        ]);
 
-	/**
-	 * Show the form for editing the specified resource.
-	 *
-	 * @param  int  $id
-	 * @return \Illuminate\Http\Response
-	 */
-	public function edit($id) {
-		$users = User::find($id);
-		return $users;
-	}
+        $user = User::findOrFail($id);
 
-	/**
-	 * Update the specified resource in storage.
-	 *
-	 * @param  \Illuminate\Http\Request  $request
-	 * @param  int  $id
-	 * @return \Illuminate\Http\Response
-	 */
-	public function update(Request $request, $id) {
-		$this->validate($request, [
-			'name' => 'required|string|min:2',
-			'email' => 'required|string|email|max:255|unique:suppliers',
-		]);
+        if (
+            $user->role === 'admin' &&
+            $validated['role'] !== 'admin' &&
+            User::where('role', 'admin')->count() <= 1
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot demote the last remaining administrator.',
+            ], 422);
+        }
 
-		$users = User::findOrFail($id);
+        $user->name = $validated['name'];
+        $user->email = $validated['email'];
+        $user->role = $validated['role'];
 
-		$users->update($request->all());
+        if (! empty($validated['password'])) {
+            $user->password = Hash::make($validated['password']);
+        }
 
-		return response()->json([
-			'success' => true,
-			'message' => 'users Updated',
-		]);
-	}
+        $user->save();
 
-	/**
-	 * Remove the specified resource from storage.
-	 *
-	 * @param  int  $id
-	 * @return \Illuminate\Http\Response
-	 */
-	public function destroy($id) {
-		User::destroy($id);
+        return response()->json([
+            'success' => true,
+            'message' => 'User updated.',
+        ]);
+    }
 
-		return response()->json([
-			'success' => true,
-			'message' => 'User Delete',
-		]);
-	}
+    public function destroy($id)
+    {
+        $user = User::findOrFail($id);
 
-	public function apiUsers() {
-		$users = User::all();
+        if ((int) $user->id === (int) Auth::id()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You cannot delete your own account.',
+            ], 422);
+        }
 
-		return Datatables::of($users)
-			->addColumn('action', function ($users) {
-				return '<a onclick="editForm(' . $users->id . ')" class="btn btn-primary btn-xs"><i class="glyphicon glyphicon-edit"></i> Edit</a> ' .
-				'<a onclick="deleteData(' . $users->id . ')" class="btn btn-danger btn-xs"><i class="glyphicon glyphicon-trash"></i> Delete</a>';
-			})
-			->rawColumns(['action'])->make(true);
-	}
+        if ($user->role === 'admin' && User::where('role', 'admin')->count() <= 1) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot delete the last remaining administrator.',
+            ], 422);
+        }
 
-	public function ImportExcel(Request $request) {
-		//Validasi
-		$this->validate($request, [
-			'file' => 'required|mimes:xls,xlsx',
-		]);
+        $user->delete();
 
-		if ($request->hasFile('file')) {
-			//UPLOAD FILE
-			$file = $request->file('file'); //GET FILE
-			Excel::import(new SuppliersImport, $file); //IMPORT FILE
-			return redirect()->back()->with(['success' => 'Upload file data suppliers !']);
-		}
+        return response()->json([
+            'success' => true,
+            'message' => 'User deleted.',
+        ]);
+    }
 
-		return redirect()->back()->with(['error' => 'Please choose file before!']);
-	}
+    public function apiUsers()
+    {
+        return DataTables::eloquent(User::query())
+            ->editColumn('role', function (User $user) {
+                $class = $user->role === 'admin' ? 'ims-badge ims-badge-accent' : 'ims-badge ims-badge-neutral';
 
-	public function exportSuppliersAll() {
-		$suppliers = Supplier::all();
-		$pdf = PDF::loadView('suppliers.SuppliersAllPDF', compact('suppliers'));
-		return $pdf->download('suppliers.pdf');
-	}
-
-	public function exportExcel() {
-		return (new ExportSuppliers)->download('suppliers.xlsx');
-	}
+                return '<span class="'.$class.'">'.e(ucfirst($user->role)).'</span>';
+            })
+            ->addColumn('action', function (User $user) {
+                return '<div class="ims-row-actions">'
+                    .'<button type="button" onclick="editForm('.$user->id.')" class="btn btn-default btn-xs"><i class="fa fa-pencil"></i> Edit</button> '
+                    .'<button type="button" onclick="deleteData('.$user->id.')" class="btn btn-danger btn-xs"><i class="fa fa-trash-o"></i> Delete</button>'
+                    .'</div>';
+            })
+            ->rawColumns(['role', 'action'])
+            ->make(true);
+    }
 }
