@@ -82,29 +82,6 @@ textarea:focus-visible {
     background-color: var(--ims-sidebar);
 }
 
-.skin-green .user-panel {
-    padding: 14px 12px;
-    border-bottom: 1px solid #1e293b;
-}
-
-.skin-green .user-panel > .info {
-    color: #f8fafc;
-}
-
-.skin-green .user-panel > .info > p {
-    font-weight: 600;
-    margin-bottom: 4px;
-}
-
-.ims-sidebar-role {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #99f6e4;
-}
-
 .skin-green .sidebar-menu > li.header {
     background-color: transparent;
     color: #64748b;

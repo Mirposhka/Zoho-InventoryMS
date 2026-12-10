@@ -1,15 +1,5 @@
 <aside class="main-sidebar">
     <section class="sidebar">
-        <div class="user-panel">
-            <div class="pull-left image">
-                <img src="{{ asset('user-profile.png') }}" class="img-circle" alt="{{ Auth::user()->name }}">
-            </div>
-            <div class="pull-left info">
-                <p>{{ Auth::user()->name }}</p>
-                <span class="ims-sidebar-role">{{ ucfirst(Auth::user()->role) }}</span>
-            </div>
-        </div>
-
         <ul class="sidebar-menu" data-widget="tree">
             <li class="header">Overview</li>
             <li class="{{ request()->routeIs('home') ? 'active' : '' }}">
