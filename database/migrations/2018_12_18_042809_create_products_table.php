@@ -17,15 +17,13 @@ class CreateProductsTable extends Migration
             $table->increments('id');
             $table->integer('category_id')->unsigned();
 
-            $table->string('nama');
-            $table->integer('harga');
-            $table->string('image')->default(null);
+            $table->string('name');
+            $table->integer('price');
+            $table->string('image')->nullable();
             $table->integer('qty');
             $table->timestamps();
 
             $table->foreign('category_id')->references('id')->on('categories')->onDelete('cascade');
-
-
         });
     }
 
