@@ -14,18 +14,18 @@ return new class extends Migration
             $table->unsignedInteger('reorder_level')->default(5)->after('unit');
         });
 
-        Schema::table('product_masuk', function (Blueprint $table) {
+        Schema::table('purchases', function (Blueprint $table) {
             $table->string('reference_no', 64)->nullable()->after('id');
             $table->unsignedBigInteger('unit_price')->default(0)->after('qty');
             $table->unsignedBigInteger('total_price')->default(0)->after('unit_price');
-            $table->text('notes')->nullable()->after('tanggal');
+            $table->text('notes')->nullable()->after('date');
         });
 
-        Schema::table('product_keluar', function (Blueprint $table) {
+        Schema::table('outgoing_products', function (Blueprint $table) {
             $table->string('reference_no', 64)->nullable()->after('id');
             $table->unsignedBigInteger('unit_price')->default(0)->after('qty');
             $table->unsignedBigInteger('total_price')->default(0)->after('unit_price');
-            $table->text('notes')->nullable()->after('tanggal');
+            $table->text('notes')->nullable()->after('date');
         });
 
         Schema::create('stock_movements', function (Blueprint $table) {
@@ -53,11 +53,11 @@ return new class extends Migration
     {
         Schema::dropIfExists('stock_movements');
 
-        Schema::table('product_keluar', function (Blueprint $table) {
+        Schema::table('outgoing_products', function (Blueprint $table) {
             $table->dropColumn(['reference_no', 'unit_price', 'total_price', 'notes']);
         });
 
-        Schema::table('product_masuk', function (Blueprint $table) {
+        Schema::table('purchases', function (Blueprint $table) {
             $table->dropColumn(['reference_no', 'unit_price', 'total_price', 'notes']);
         });
 
